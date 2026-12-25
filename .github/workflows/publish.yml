@@ -1,0 +1,38 @@
+name: Publish Agent to npm
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    uses: ./.github/workflows/ci.yml
+  publish:
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          registry-url: https://registry.npmjs.org
+          cache: npm
+      - name: Check package and release tag
+        run: |
+          node --input-type=module <<'NODE'
+          import pkg from './package.json' with {type:'json'};
+          import lock from './package-lock.json' with {type:'json'};
+          if (pkg.name !== '@p10i/agent' || process.env.GITHUB_REF_NAME !== `v${pkg.version}` ||
+              lock.version !== pkg.version || lock.packages[''].version !== pkg.version) {
+            throw Error('Tag, manifest and lockfile must identify the same Agent release');
+          }
+          NODE
+      - run: npm ci
+      - run: npm pack --dry-run
+      - run: npm publish --access public --provenance --tag latest

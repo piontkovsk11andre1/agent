@@ -1,0 +1,41 @@
+{
+  "name": "@p10i/agent",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "ACP intake for project-defined Markdown workflows",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/piontkovsk11andre1/agent.git"
+  },
+  "publishConfig": { "access": "public" },
+  "engines": {
+    "node": ">=22.15.0"
+  },
+  "bin": {
+    "p10i-agent": "bin/agent.mjs"
+  },
+  "exports": {
+    "./commands": "./sources/commands.md"
+  },
+  "files": [
+    "bin",
+    "sources",
+    "templates"
+  ],
+  "rundown": {
+    "commands": "./sources/commands.md"
+  },
+  "scripts": {
+    "check": "rundown --check && npm test",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@agentclientprotocol/sdk": "0.29.0",
+    "@p10i/contractor": "0.2.1",
+    "@p10i/do-md": "2.0.0-rc.5",
+    "@p10i/rundown": "2.0.0-rc.9"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2"
+  }
+}

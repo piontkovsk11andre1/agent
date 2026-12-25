@@ -1,0 +1,3 @@
+{% doc.skipUntilHeading(h => h.level === 2 && h.text === 'Pattern'); %}## Pattern
+
+{% doc.repeat(doc => { doc.paragraph().asArray('description'); doc.allowNewlinesAndWhitespaces(); }); %}{% doc.codeBlock().as('pattern'); %}{% doc.rawRest(); %}

@@ -1,0 +1,10 @@
+{% doc.skipUntilHeading(h => h.level === 2 && h.text === 'Processors'); %}## Processors
+
+{% doc.repeat(doc => { doc.paragraph().asArray('description'); doc.allowNewlinesAndWhitespaces(); });
+   const table = doc.table().validate(t => t.rows.length > 0 && t.headers.join('|') === 'Name|Processor|Destination').as('processors');
+   doc.context.links = table.node.rows.map(row => row[1].children[0]?.url);
+   doc.allowNewlinesAndWhitespaces();
+   doc.repeat(doc => { doc.paragraph().asArray('notes'); doc.allowNewlinesAndWhitespaces(); });
+   if (doc.fork().table().value) throw Error('Expected a single Processors table');
+   if (doc.fork().skipUntilHeading(h => h.level === 2 && h.text === 'Processors')) throw Error('Duplicate Processors section');
+   doc.rawRest().as('after'); %}
