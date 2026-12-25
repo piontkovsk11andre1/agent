@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Writable,Readable} from 'node:stream';
 import {execFile,spawn} from 'node:child_process';
+import {once} from 'node:events';
 import {promisify} from 'node:util';
 import {setTimeout as delay} from 'node:timers/promises';
 import {mkdtemp,mkdir,rm,writeFile,readdir,readFile,realpath} from 'node:fs/promises';
@@ -12,7 +13,13 @@ import {fileURLToPath} from 'node:url';
 import {ClientSideConnection,ndJsonStream,PROTOCOL_VERSION} from '@agentclientprotocol/sdk';
 
 test('installed ACP agent previews, cancels and admits only valid documents', {timeout:120000},async t=>{
-  const root=await mkdtemp(join(tmpdir(),'agent-'));t.after(()=>rm(root,{recursive:true,force:true}));
+  const root=await mkdtemp(join(tmpdir(),'agent-'));
+  let stopAgent;
+  t.after(async()=>{
+    // Windows holds the working directory open until the ACP process exits.
+    try { await stopAgent?.(); }
+    finally { await rm(root,{recursive:true,force:true,maxRetries:5,retryDelay:100}); }
+  });
   const npm=(args,options)=>promisify(execFile)(process.execPath,[process.env.npm_execpath,...args],options);
   const packed=await npm(['pack','--json','--pack-destination',root]);
   const [{filename}]=JSON.parse(packed.stdout);
@@ -34,7 +41,13 @@ test('installed ACP agent previews, cancels and admits only valid documents', {t
   const installed=join(root,'node_modules','@p10i','agent');
   const manifest=JSON.parse(await readFile(join(installed,'package.json'),'utf8'));
   const child=spawn(process.execPath,[join(installed,manifest.bin['p10i-agent']),root],{cwd:root,stdio:['pipe','pipe','inherit'],env});
-  t.after(()=>child.kill());const messages=[];
+  const closed=once(child,'close');
+  stopAgent=async()=>{
+    child.stdin.end();
+    const timer=setTimeout(()=>child.kill(),3000);
+    try { await closed; } finally { clearTimeout(timer); }
+  };
+  const messages=[];
   const client=new ClientSideConnection(()=>({sessionUpdate:e=>messages.push(e.update.content.text),requestPermission:async()=>({outcome:{outcome:'cancelled'}})}),ndJsonStream(Writable.toWeb(child.stdin),Readable.toWeb(child.stdout)));
   const init=await client.initialize({protocolVersion:PROTOCOL_VERSION,clientCapabilities:{}});
   assert.equal(init.agentInfo.version,manifest.version);
